@@ -174,12 +174,19 @@ It writes `agents/review/review-vN.json`. Check each finding yourself before cha
 ```bash
 S=<this skill's folder>/scripts
 python3 $S/build_tree.py tree.json family-tree.html      # validates the data and builds the page (--plan: next round's targets)
-node $S/check_page.mjs family-tree.html shot.png          # JS errors, overlapping boxes, phone width; screenshot
+node $S/check_page.mjs family-tree.html shot.png          # JS errors, overlapping boxes, phone width, path clicks; screenshot
 python3 $S/check_links.py tree.json                       # broken links (BLOCKED usually means "works in a browser")
 cp family-tree.html versions/vN.html; cp tree.json versions/tree-vN.json   # N = this version's number
 ```
 
-Fix every ERROR from `build_tree.py`. Read its `held` lines: each names a weak link and the people it holds back at a lower grade. Those links are the next round's first targets; never raise one without a record. Read the warnings: uncited people and possible private data matter. `check_page.mjs` writes three screenshots (the tree, the Records tab, and phone width); look at all three.
+Fix every ERROR from `build_tree.py`. Read its `held` lines: each names a weak link and the people it holds back at a lower grade. Those links are the next round's first targets; never raise one without a record. Read the warnings: uncited people and possible private data matter. `check_page.mjs` writes three screenshots (the tree, the Records tab, and phone width); look at all three. It also clicks every copy of each shared ancestor and a proof step in the Records tab, and fails when the wrong path lights up.
+
+After changing `assets/template.html` or `build_tree.py`, also check the two fictional trees: the example, and a cousin marriage in which two ancestors appear twice. The example has no shared ancestor, so only the second exercises the path checks.
+
+```bash
+python3 $S/build_tree.py $S/../assets/example-tree.json /tmp/example.html && node $S/check_page.mjs /tmp/example.html
+python3 $S/build_tree.py $S/../assets/test-pedigree-collapse.json /tmp/collapse.html && node $S/check_page.mjs /tmp/collapse.html
+```
 
 Then publish. With the Artifact tool, publish `family-tree.html` and keep republishing the same file path, which keeps the same private URL. Without it, give the user the HTML file. Add a line to `versions` in `tree.json` for each release, so the Changes section tells readers what is new.
 
@@ -259,6 +266,7 @@ If you can't make web requests (on claude.ai without network access, for example
 | `references/tree-json.md` | Every field of `tree.json` and its markup. |
 | `assets/template.html` | The page; `build_tree.py` fills it in. |
 | `assets/example-tree.json` | A small fictional tree showing every feature. |
+| `assets/test-pedigree-collapse.json` | A fictional cousin marriage: two ancestors on two paths each. Check the page against it after changing the template. |
 | `scripts/build_tree.py` | Validate `tree.json` and build the page, showing each person at no more than the weakest link below them. `--plan` lists the next round's targets. |
 | `scripts/check_page.mjs` | Headless-Chrome check and screenshot (Node 22+). |
 | `scripts/check_links.py` | Link check. |
