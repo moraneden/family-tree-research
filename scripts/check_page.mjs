@@ -75,6 +75,33 @@ if (shot && extReport) {
   fs.writeFileSync(shot.replace(/\.png$/i, '') + '-extended.png', Buffer.from(r.result.data, 'base64'));
 }
 await ev(`(() => { const b = document.getElementById('ext-btn'); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); })()`);
+// Pedigree collapse: clicking each copy of a shared ancestor highlights that copy's own path,
+// and a proof-path step in a Records card selects that person on that path in the tree.
+const interact = await ev(`(() => {
+  const fails = [], byPerson = {};
+  document.querySelectorAll('#tree-svg .node[data-box]').forEach(n => (byPerson[n.dataset.person] = byPerson[n.dataset.person] || []).push(n));
+  const shared = Object.keys(byPerson).filter(k => byPerson[k].length > 1);
+  shared.forEach(person => byPerson[person].forEach(n => {
+    n.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    if (!n.classList.contains('on-path')) fails.push(person + ' box ' + n.dataset.box + ': clicked box not on the highlighted path');
+    byPerson[person].forEach(o => { if (o !== n && o.classList.contains('on-path')) fails.push(person + ' box ' + n.dataset.box + ': another copy (box ' + o.dataset.box + ') highlighted instead'); });
+    const on = document.querySelector('#detail .proof-path button.on');
+    if (on && on.dataset.box !== n.dataset.box) fails.push(person + ' box ' + n.dataset.box + ': detail marks path of box ' + on.dataset.box);
+  }));
+  let recordSteps = 0;
+  const btn = [...document.querySelectorAll('#panel-records .proof-path button[data-person]')].find(b => b.closest('.card') && b.dataset.person !== b.closest('.card').id.slice(4));
+  if (btn) {
+    recordSteps = 1;
+    document.getElementById('tab-records').click();
+    btn.click();
+    const node = document.querySelector('#tree-svg .node[data-box="' + btn.dataset.box + '"]');
+    if (document.getElementById('panel-tree').hidden) fails.push('Records proof step did not switch to the tree');
+    if (!node || !node.classList.contains('sel') || !node.classList.contains('on-path')) fails.push('Records proof step ' + btn.dataset.person + ' did not select box ' + btn.dataset.box);
+    document.getElementById('tab-tree').click();
+  }
+  return { sharedPeople: shared.length, recordSteps, fails };
+})()`);
+console.log('interaction:', JSON.stringify(interact));
 errs.forEach(e => console.log('JS ERROR', String(e).slice(0, 400)));
 
 // phone width: the page itself must not scroll sideways (the tree box scrolls on its own)
@@ -103,5 +130,5 @@ if (shot) {
 ws.close();
 await new Promise(r => { proc.once('exit', r); proc.kill(); setTimeout(r, 3000); });
 try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
-const bad = !report || report.fatal || errs.length || report.overlaps?.length || report.nodes !== report.people || phone || extReport?.overlaps?.length;
+const bad = !report || report.fatal || errs.length || report.overlaps?.length || report.nodes !== report.people || phone || extReport?.overlaps?.length || !interact || interact.fails.length;
 process.exit(bad ? 1 : 0);

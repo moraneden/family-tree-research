@@ -3,6 +3,8 @@
 ## 18.12.2026
 Visual proof chains .
 - Selecting a person shows a **What proves this** block: each ancestry path as clickable steps, edge grades on weak links, held-back explanations when `own_status` differs from the path grade, and claim-level evidence with source links. The matching path is highlighted on the chart.
+- Clicking one copy of a shared ancestor highlights that copy's own path, not the first one found. Steps in a proof path work in the Records cards too: they switch to the tree and select that person on that path.
+- `check_page.mjs` clicks every copy of each shared ancestor and a Records proof step, and fails when the wrong path lights up. `assets/test-pedigree-collapse.json` is a fictional cousin-marriage tree to run it on.
 
 ## 18.12.2026
 Presentation: Extended sibling view and bilingual tree boxes.

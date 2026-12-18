@@ -378,7 +378,7 @@ a.cite.saved::after, span.cite.saved::after { content: ""; display: inline-block
   // boxes
   Object.keys(X).forEach(function (i) {
     var id = B[i].person, p = P[id], x = X[i], top = y(G[i]), status = B[i].status;
-    var g = el("g", { "class": "node" + (DIRECT[i] ? " direct" : "") + (p.living ? " living" : ""), "data-person": id, tabindex: "0", role: "button", "aria-label": (p.full || p.name) + ", " + rel(i) + (status ? ", " + STATUS[status] : "") });
+    var g = el("g", { "class": "node" + (DIRECT[i] ? " direct" : "") + (p.living ? " living" : ""), "data-person": id, "data-box": i, tabindex: "0", role: "button", "aria-label": (p.full || p.name) + ", " + rel(i) + (status ? ", " + STATUS[status] : "") });
     el("rect", { x: x - W / 2, y: top, width: W, height: H, rx: 9, "class": "n-box" }, g);
     if (status) el("circle", { cx: x + W / 2 - 11, cy: top + 11, r: 4.5, "class": "s-" + status }, g);
     var sub = p.years || (p.place && !p.living);
@@ -391,12 +391,12 @@ a.cite.saved::after, span.cite.saved::after { content: ""; display: inline-block
       var sb = el("g", { "class": "sib", tabindex: "0", role: "button", "aria-expanded": "false", "aria-label": "Show brothers and sisters of " + (p.full || p.name) }, g);
       el("circle", { cx: x - W / 2 + 2, cy: top + 2, r: 9.5 }, sb);
       el("text", { x: x - W / 2 + 2, y: top + 7, "text-anchor": "middle" }, sb).textContent = "+";
-      var open = function (ev) { ev.stopPropagation(); select(id); toggleSibs(id, sb); };
+      var open = function (ev) { ev.stopPropagation(); select(id, i); toggleSibs(id, sb); };
       sb.addEventListener("click", open);
       sb.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(ev); } });
     }
-    g.addEventListener("click", function () { select(id); });
-    g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(id); } });
+    g.addEventListener("click", function () { select(id, i); });
+    g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(id, i); } });
     nodes[i] = g; boxes.push([x - W / 2, top, W, H]);
   });
   window.__treeLayout = { x: X, gen: G, W: W, H: H, ROW: ROW, boxes: boxes, extended: EXT };
@@ -506,7 +506,7 @@ a.cite.saved::after, span.cite.saved::after { content: ""; display: inline-block
   window.addEventListener("resize", function () { closeSibs(false); });
   document.getElementById("tree-scroll").addEventListener("scroll", function () { closeSibs(false); });
 
-  var detail = document.getElementById("detail"), current = null;
+  var detail = document.getElementById("detail"), current = null, currentBox = null;
   function selectSib(i, si) {
     var key = i + "#" + si, id = B[i].person, it = P[id].siblings[si], owner = P[id].full || P[id].name;
     current = key;
@@ -519,24 +519,18 @@ a.cite.saved::after, span.cite.saved::after { content: ""; display: inline-block
       '<button class="link" type="button" id="detail-back">Show ' + esc(owner) + '</button>';
     document.getElementById("detail-back").addEventListener("click", function () { select(id); });
   }
-  function select(id) {
-    current = id;
+  // box: which placement of a person seen on more than one path (pedigree collapse); defaults to the first
+  function select(id, box) {
+    var ids = placements.get(id) || [];
+    box = box != null && ids.indexOf(+box) >= 0 ? +box : ids[0];
+    current = id; currentBox = box;
     Object.keys(nodes).forEach(function (k) { nodes[k].classList.toggle("sel", B[k] && B[k].person === id); });
-    var p = P[id], firstBox = (placements.get(id) || [])[0];
-    markPath(firstBox != null ? pathSteps(firstBox).map(function (s) { return s.index; }) : []);
+    var p = P[id];
+    markPath(box != null ? pathSteps(box).map(function (s) { return s.index; }) : []);
     detail.innerHTML = personHead(id) + '<p>' + cited(p.text || "") + '</p>' +
       '<div class="sib-h">Brothers and sisters</div>' + sibBlock(p) +
       '<button class="link" type="button" id="detail-go">See this person in the records</button>';
-    detail.querySelectorAll(".proof-path").forEach(function (ol) {
-      ol.addEventListener("click", function (ev) {
-        var btn = ev.target.closest("button[data-person]");
-        if (!btn) return;
-        var person = btn.getAttribute("data-person");
-        if (person !== id) { select(person); return; }
-        markPath(pathSteps(+ol.getAttribute("data-path")).map(function (s) { return s.index; }));
-        detail.querySelectorAll(".proof-path button").forEach(function (b) { b.classList.toggle("on", b === btn); });
-      });
-    });
+    detail.querySelectorAll('.proof-path button[data-box="' + box + '"]').forEach(function (b) { b.classList.add("on"); });
     document.getElementById("detail-go").addEventListener("click", function () {
       show("records");
       var t = document.getElementById("rec-" + id);
@@ -572,7 +566,7 @@ a.cite.saved::after, span.cite.saved::after { content: ""; display: inline-block
     document.getElementById("ext-key").hidden = !EXT;
     try { localStorage.setItem("family-tree-extended", EXT ? "1" : "0"); } catch (e) {}
     render();
-    if (current) { var hash = String(current).indexOf("#"); if (hash < 0) select(current); else if (EXT) selectSib(+current.slice(0, hash), +current.slice(hash + 1)); else select(B[+current.slice(0, hash)].person); }
+    if (current) { var hash = String(current).indexOf("#"); if (hash < 0) select(current, currentBox); else if (EXT) selectSib(+current.slice(0, hash), +current.slice(hash + 1)); else select(B[+current.slice(0, hash)].person); }
   }
   var extStart = false;
   try { extStart = localStorage.getItem("family-tree-extended") === "1"; } catch (e) {}
@@ -631,6 +625,13 @@ a.cite.saved::after, span.cite.saved::after { content: ""; display: inline-block
     try { localStorage.setItem("family-tree-tab", name); } catch (e) {}
     if (name === "tree") centreTree();
   }
+  // a step in a "What proves this" path, in the detail panel or a Records card: show that person on that path in the tree
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target.closest && ev.target.closest(".proof-path button[data-person]");
+    if (!btn) return;
+    select(btn.getAttribute("data-person"), +btn.getAttribute("data-box"));
+    if (panels.tree.hidden) { show("tree"); detail.scrollIntoView({ block: "nearest" }); }
+  });
   tabs.tree.addEventListener("click", function () { show("tree"); });
   tabs.records.addEventListener("click", function () { show("records"); });
   extBtn.addEventListener("click", function () { setExtended(!EXT); if (!panels.tree.hidden) centreTree(); });
